@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>エントロピーと意志</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300&family=DM+Mono:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet">
+
+<template id="__bundler_thumbnail" data-bg-color="#04060F">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"  stop-color="#E8D5A3" stop-opacity="0.55"/>
+        <stop offset="60%" stop-color="#7AEADC" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="#04060F" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1200" height="800" fill="#04060F"/>
+    <circle cx="600" cy="400" r="300" fill="url(#sun)"/>
+    <g fill="none" stroke="#7AEADC" stroke-opacity="0.35" stroke-width="0.8">
+      <circle cx="600" cy="400" r="110"/>
+      <circle cx="600" cy="400" r="170"/>
+      <circle cx="600" cy="400" r="240"/>
+      <circle cx="600" cy="400" r="320"/>
+    </g>
+    <g fill="#E8D5A3">
+      <circle cx="600" cy="400" r="4"/>
+      <circle cx="710" cy="400" r="2"/>
+      <circle cx="490" cy="400" r="2"/>
+      <circle cx="600" cy="290" r="2"/>
+      <circle cx="600" cy="510" r="2"/>
+      <circle cx="770" cy="320" r="1.5"/>
+      <circle cx="430" cy="480" r="1.5"/>
+      <circle cx="830" cy="480" r="1.5"/>
+      <circle cx="380" cy="320" r="1.5"/>
+    </g>
+    <g fill="#F0EDE8" font-family="serif" font-weight="300" text-anchor="middle">
+      <text x="600" y="640" font-size="36" letter-spacing="6">エントロピーと意志</text>
+      <text x="600" y="685" font-size="14" letter-spacing="8" fill-opacity="0.55">ENTROPY × WILL</text>
+    </g>
+  </svg>
+</template>
+<style>
+  :root{
+    --bg:        #04060F;
+    --entropy:   #1a2a4a;
+    --will:      #E8D5A3;
+    --text:      #F0EDE8;
+    --accent:    #7AEADC;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:var(--bg);color:var(--text);overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family: "DM Mono", ui-monospace, monospace;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    cursor: none;
+  }
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+
+  /* ——— overlay UI ——— */
+  .stage{position:fixed;inset:0;z-index:10;pointer-events:none}
+  .stage > *{pointer-events:none}
+
+  /* top-left brand */
+  .mark{
+    position:absolute; top: clamp(18px,3vw,36px); left: clamp(18px,3vw,36px);
+    font-family:"DM Mono",monospace; font-size: 10px;
+    letter-spacing: 0.32em; text-transform: uppercase;
+    color: rgba(240,237,232,0.45);
+    display:flex; align-items:center; gap:10px;
+  }
+  .mark .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+
+  /* top-right law of thermodynamics */
+  .law{
+    position:absolute; top: clamp(18px,3vw,36px); right: clamp(18px,3vw,36px);
+    text-align:right; font-family:"DM Mono",monospace; font-size:10px;
+    letter-spacing:.28em; color: rgba(240,237,232,.35); text-transform:uppercase; line-height:1.7;
+  }
+  .law b{color:rgba(240,237,232,.6);font-weight:400}
+
+  /* bottom-left hint */
+  .hint{
+    position:absolute; bottom: clamp(18px,3vw,36px); left: clamp(18px,3vw,36px);
+    font-family:"DM Mono",monospace; font-size:11px; letter-spacing:.2em;
+    color: rgba(240,237,232,.5); text-transform: uppercase;
+    transition: opacity 1.2s ease;
+  }
+  .hint .jp{font-family:"Noto Serif JP",serif;font-size:12px;letter-spacing:.1em;color:rgba(240,237,232,.65);display:block;margin-bottom:6px;text-transform:none}
+  .hint.faded{opacity:0}
+
+  /* bottom-right counters */
+  .telemetry{
+    position:absolute; bottom: clamp(18px,3vw,36px); right: clamp(18px,3vw,36px);
+    font-family:"DM Mono",monospace; font-size:10px; letter-spacing:.22em;
+    color: rgba(240,237,232,.4); text-align:right; text-transform:uppercase; line-height:1.9;
+  }
+  .telemetry span{color:var(--accent); opacity:.75}
+
+  /* Entropy meter — right edge vertical bar */
+  .meter{
+    position:absolute; right: clamp(18px,3vw,36px); top:50%; transform:translateY(-50%);
+    width: 2px; height: 46vh; max-height:520px; min-height:280px;
+    background: rgba(122,234,220,.08);
+    display:flex; flex-direction:column-reverse; /* fill grows upward */
+  }
+  .meter .fill{
+    width:100%; height:0%;
+    background: linear-gradient(to top, var(--accent), rgba(122,234,220,.1));
+    transition: height .18s ease-out, background .4s ease;
+    box-shadow: 0 0 12px rgba(122,234,220,.5);
+  }
+  .meter.critical .fill{background: linear-gradient(to top, var(--will), rgba(232,213,163,.15));box-shadow:0 0 18px rgba(232,213,163,.6)}
+  .meter-label{
+    position:absolute; top:-34px; left:50%; transform:translateX(-50%);
+    font-size:9px; letter-spacing:.32em; color:rgba(240,237,232,.5); text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .meter-value{
+    position:absolute; bottom:-28px; left:50%; transform:translateX(-50%);
+    font-size:10px; letter-spacing:.18em; color:rgba(240,237,232,.7); font-variant-numeric: tabular-nums;
+  }
+  .meter-axis{
+    position:absolute; right:12px; top:0; height:100%;
+    font-size:8px; letter-spacing:.2em; color:rgba(240,237,232,.25); text-align:right;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+
+  /* ——— opening: quiet line ——— */
+  .opening{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-family:"Noto Serif JP",serif; font-weight:300;
+    font-size: clamp(20px, 3.2vw, 40px);
+    color: var(--text); letter-spacing:.18em;
+    opacity: 0; filter: blur(8px);
+    transition: opacity 1.8s ease, filter 1.8s ease;
+    text-align:center; white-space:nowrap;
+  }
+  .opening.on{opacity:.92; filter:blur(0)}
+  .opening.off{opacity:0; filter:blur(10px); transition-duration: 2.2s}
+
+  /* ——— revelation: big truth ——— */
+  .revelation{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap: clamp(18px,3vw,38px);
+    padding: 0 6vw; text-align:center;
+    opacity:0; filter:blur(14px);
+    transition: opacity 2.4s cubic-bezier(.2,.7,.2,1), filter 2.4s cubic-bezier(.2,.7,.2,1);
+    pointer-events:none;
+  }
+  .revelation.on{opacity:1;filter:blur(0)}
+  .revelation .kana{
+    font-family:"Cormorant Garamond", serif; font-weight:300; font-style:italic;
+    font-size: clamp(11px, 1.1vw, 14px);
+    letter-spacing:.46em; text-transform:uppercase;
+    color: rgba(122,234,220,.75);
+  }
+  .revelation .jp{
+    font-family:"Noto Serif JP", serif; font-weight:300;
+    font-size: clamp(34px, 6.6vw, 108px);
+    line-height:1.22; letter-spacing:.04em;
+    color: var(--text);
+    text-wrap: balance;
+  }
+  .revelation .jp em{font-style:normal; color:var(--will); font-weight:400}
+  .revelation .en{
+    font-family:"Cormorant Garamond", serif; font-style:italic; font-weight:300;
+    font-size: clamp(16px,1.8vw,26px); color: rgba(240,237,232,.55);
+    letter-spacing:.06em;
+  }
+  .revelation .sub{
+    font-family:"DM Mono",monospace; font-size:10px; letter-spacing:.38em;
+    color: rgba(232,213,163,.55); text-transform:uppercase; margin-top: 1.2em;
+  }
+  .revelation .again{
+    margin-top: clamp(36px,6vw,72px);
+    font-family:"DM Mono",monospace; font-size:10px; letter-spacing:.42em;
+    color: rgba(240,237,232,.4); text-transform:uppercase;
+    border: 1px solid rgba(240,237,232,.15); padding: 14px 22px;
+    pointer-events:auto; cursor: pointer;
+    transition: border-color .3s, color .3s, background .3s;
+  }
+  .revelation .again:hover{border-color:var(--will); color:var(--will); background: rgba(232,213,163,.04)}
+
+  /* drift warning overlay (when entropy too high) */
+  .drift-warn{
+    position:absolute; left:50%; bottom: 16vh; transform: translateX(-50%);
+    font-family:"Noto Serif JP",serif; font-size: clamp(13px,1.5vw,18px);
+    color: rgba(240,237,232,.5); letter-spacing:.22em;
+    opacity: 0; transition: opacity .8s ease;
+    text-align:center;
+  }
+  .drift-warn.on{opacity:.8}
+
+  /* crosshair cursor (our own) */
+  .cursor{
+    position:fixed; z-index:20; left:0; top:0; width: 44px; height:44px;
+    margin-left:-22px; margin-top:-22px; pointer-events:none;
+    mix-blend-mode: screen;
+    transition: opacity .3s ease;
+  }
+  .cursor svg{width:100%;height:100%;display:block}
+  @media (pointer: coarse){ .cursor{display:none} body{cursor:auto} }
+
+  /* subtle vignette */
+  .vignette{
+    position:fixed; inset:0; z-index:5; pointer-events:none;
+    background:
+      radial-gradient(120% 80% at 50% 50%, transparent 55%, rgba(4,6,15,0.55) 100%),
+      radial-gradient(60% 60% at 50% 50%, rgba(122,234,220,0.025), transparent 70%);
+  }
+
+  /* grain */
+  .grain{
+    position:fixed; inset:0; z-index:6; pointer-events:none; opacity:.08;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.6'/></svg>");
+  }
+
+  /* sound toggle */
+  .sound{
+    position:absolute; top: clamp(18px,3vw,36px); left:50%; transform:translateX(-50%);
+    font-family:"DM Mono",monospace; font-size:10px; letter-spacing:.32em;
+    color:rgba(240,237,232,.35); text-transform:uppercase; text-align:center;
+    pointer-events:auto; cursor:pointer;
+    display:flex; gap:10px; align-items:center;
+    padding:6px 12px; border:1px solid rgba(240,237,232,.08);
+    transition: color .3s, border-color .3s;
+  }
+  .sound:hover{color:rgba(240,237,232,.7);border-color:rgba(240,237,232,.2)}
+  .sound .bars{display:inline-flex;gap:2px;align-items:end;height:10px}
+  .sound .bars i{display:block;width:2px;background:currentColor;height:30%;transition:height .2s}
+  .sound.on .bars i:nth-child(1){height:50%}
+  .sound.on .bars i:nth-child(2){height:90%}
+  .sound.on .bars i:nth-child(3){height:40%}
+  .sound.on .bars i:nth-child(4){height:70%}
+  .sound:not(.on) .bars i{height:20%}
+
+  /* mobile adjustments */
+  @media (max-width: 640px){
+    .law, .telemetry{display:none}
+    .meter{ right:12px; height:38vh }
+    .meter-label{font-size:8px}
+  }
+</style>
+</head>
+<body>
+
+  <canvas id="cv"></canvas>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <div class="stage" id="stage">
+
+    <div class="mark"><span class="dot"></span>ENTROPY&nbsp;&bull;&nbsp;2ND LAW OBSERVATORY</div>
+
+    <div class="sound" id="sound" title="音">
+      <span class="bars"><i></i><i></i><i></i><i></i></span>
+      <span id="soundLabel">SOUND OFF</span>
+    </div>
+
+    <div class="law">
+      <div><b>dS / dt &ge; 0</b></div>
+      <div>CLOSED SYSTEM &middot; ISOLATED</div>
+      <div>T = <span id="tClock">00:00</span></div>
+    </div>
+
+    <div class="opening" id="opening">宇宙は、常に乱れる方向へ動く。</div>
+
+    <div class="drift-warn" id="driftWarn">あなたが手を止めると、崩れていく。</div>
+
+    <div class="meter" id="meter">
+      <div class="meter-label">ORDER</div>
+      <div class="meter-axis">
+        <span>100</span>
+        <span>50</span>
+        <span>0</span>
+      </div>
+      <div class="fill" id="meterFill"></div>
+      <div class="meter-value" id="meterValue">0%</div>
+    </div>
+
+    <div class="hint" id="hint">
+      <span class="jp">画面に触れて、秩序を取り戻せ。</span>
+      MOVE &middot; DRAG &middot; HOLD &nbsp;/ &nbsp;WILL SUSTAINS ORDER
+    </div>
+
+    <div class="telemetry">
+      <div>PARTICLES <span id="nParticles">0</span></div>
+      <div>ORDER INTEGRAL <span id="orderInt">0.000</span></div>
+      <div>INTERVENTIONS <span id="nTouch">0</span></div>
+    </div>
+
+    <div class="revelation" id="revelation" aria-hidden="true">
+      <div class="kana">— the revelation —</div>
+      <div class="jp">成長とは、<br/><em>自然に抗う意志</em>である。</div>
+      <div class="en">Growth is the will that resists nature.</div>
+      <div class="sub">ENTROPY ALWAYS INCREASES &nbsp;·&nbsp; ORDER REQUIRES INTENTION</div>
+      <div class="again" id="again">&nbsp;もう一度&nbsp;/&nbsp;AGAIN&nbsp;</div>
+    </div>
+
+  </div>
+
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <svg viewBox="0 0 44 44">
+      <defs>
+        <radialGradient id="g1" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#E8D5A3" stop-opacity=".9"/>
+          <stop offset="50%" stop-color="#E8D5A3" stop-opacity=".15"/>
+          <stop offset="100%" stop-color="#E8D5A3" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle cx="22" cy="22" r="20" fill="url(#g1)"/>
+      <circle cx="22" cy="22" r="10" fill="none" stroke="#E8D5A3" stroke-opacity=".5" stroke-width=".5"/>
+      <circle cx="22" cy="22" r="2"  fill="#E8D5A3"/>
+      <line x1="22" y1="2"  x2="22" y2="8"  stroke="#E8D5A3" stroke-opacity=".55" stroke-width=".7"/>
+      <line x1="22" y1="36" x2="22" y2="42" stroke="#E8D5A3" stroke-opacity=".55" stroke-width=".7"/>
+      <line x1="2"  y1="22" x2="8"  y2="22" stroke="#E8D5A3" stroke-opacity=".55" stroke-width=".7"/>
+      <line x1="36" y1="22" x2="42" y2="22" stroke="#E8D5A3" stroke-opacity=".55" stroke-width=".7"/>
+    </svg>
+  </div>
+
+<script>
+/* =========================================================
+   ENTROPY × WILL
+   single-file canvas particle system
+   ========================================================= */
+
+/* ---------- canvas setup ---------- */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', { alpha:false });
+let W=0,H=0,DPR=1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  cv.width  = Math.floor(W*DPR);
+  cv.height = Math.floor(H*DPR);
+  cv.style.width = W+'px';
+  cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  layoutLatticeTargets();
+}
+window.addEventListener('resize', resize);
+
+/* ---------- particles ----------
+   Each particle has:
+     x, y      current position
+     tx, ty    "ordered" lattice target  (the memory of order)
+     vx, vy    velocity
+     t        temperature 0..1 (warmed by user's will)
+   At rest the particle performs a Brownian walk and drifts from its target.
+   User "will" pulls particles back to their targets, warms them, and aligns
+   them to local flow lines.
+--------------------------------- */
+const P = [];
+let PCOUNT = 0;
+
+function particleCount(){
+  // scale gently with viewport area
+  const a = W*H;
+  return Math.round(Math.max(400, Math.min(1400, a/2200)));
+}
+
+function initParticles(){
+  P.length = 0;
+  PCOUNT = particleCount();
+  for(let i=0;i<PCOUNT;i++){
+    P.push({
+      x: Math.random()*W, y: Math.random()*H,
+      tx: 0, ty: 0,
+      vx:0, vy:0,
+      t: 0,
+      seed: Math.random()*1000,
+      size: 0.6 + Math.random()*0.9
+    });
+  }
+  layoutLatticeTargets();
+}
+
+/* Ordered target = subtle galactic lattice of concentric rings +
+   a faint spiral. Not a grid — more poetic, still "structured". */
+function layoutLatticeTargets(){
+  if(!P.length) return;
+  const cx = W/2, cy = H/2;
+  const maxR = Math.hypot(W,H)/2 * 0.92;
+  const rings = 26;
+  const spiralTurns = 3.2;
+
+  for(let i=0;i<P.length;i++){
+    const p = P[i];
+    // each particle gets a deterministic ring + angle from its seed
+    const ringIdx = Math.floor((i / P.length) * rings);
+    const ringR = (ringIdx+1)/rings * maxR;
+    // angular position, plus a soft spiral offset so rings aren't perfect circles
+    const ang = (i * 0.61803398875) * Math.PI * 2 + (ringR / maxR) * spiralTurns * Math.PI * 0.5;
+    // tiny jitter so it feels natural
+    const jr = (Math.sin(p.seed*7.1)*0.5) * 8;
+    const ja = (Math.cos(p.seed*3.7)*0.5) * 0.02;
+    p.tx = cx + Math.cos(ang+ja) * (ringR + jr);
+    p.ty = cy + Math.sin(ang+ja) * (ringR + jr) * 0.95; // slight ellipse
+  }
+}
+
+/* ---------- input / will ---------- */
+const will = {
+  x: -9999, y: -9999,
+  active: false,
+  power: 0,          // 0..1 charge; grows while held, decays when released
+  holding: false,
+  lastMove: 0,
+  radius: 180,
+  trail: [],         // recent positions for drag alignment
+  touches: 0
+};
+
+const isTouch = matchMedia('(pointer:coarse)').matches;
+
+function setWill(x,y,active){
+  will.x=x; will.y=y;
+  const now = performance.now();
+  if(active){
+    will.active=true;
+    will.lastMove=now;
+    will.trail.push({x,y,t:now});
+    if(will.trail.length>30) will.trail.shift();
+  } else {
+    will.active=false;
+  }
+}
+
+cv.addEventListener('mousemove', e=>setWill(e.clientX,e.clientY,true));
+cv.addEventListener('mouseleave', ()=>setWill(-9999,-9999,false));
+cv.addEventListener('mousedown', e=>{ will.holding=true; will.touches++; setWill(e.clientX,e.clientY,true); shimmer(); });
+window.addEventListener('mouseup',   ()=>{ will.holding=false; });
+
+cv.addEventListener('touchstart', e=>{
+  const t=e.touches[0]; will.holding=true; will.touches++;
+  setWill(t.clientX,t.clientY,true); shimmer(); e.preventDefault();
+},{passive:false});
+cv.addEventListener('touchmove', e=>{
+  const t=e.touches[0]; setWill(t.clientX,t.clientY,true); e.preventDefault();
+},{passive:false});
+cv.addEventListener('touchend', ()=>{ will.holding=false; will.active=false; });
+
+/* cursor follower (desktop) */
+const cursorEl = document.getElementById('cursor');
+cv.addEventListener('mousemove', e=>{
+  cursorEl.style.transform = `translate(${e.clientX}px, ${e.clientY}px) scale(${1 + will.power*0.6})`;
+  cursorEl.style.opacity = 1;
+});
+cv.addEventListener('mouseleave', ()=>{ cursorEl.style.opacity = 0; });
+
+/* ---------- entropy state ---------- */
+let order = 0;       // 0..1   — smoothed measure of how ordered the system is
+let orderInt = 0;    // integral of order across time (for revelation trigger)
+let revealed = false;
+const START = performance.now();
+
+const meterFill  = document.getElementById('meterFill');
+const meterValue = document.getElementById('meterValue');
+const meterEl    = document.getElementById('meter');
+const driftWarn  = document.getElementById('driftWarn');
+const openingEl  = document.getElementById('opening');
+const hintEl     = document.getElementById('hint');
+const revelationEl = document.getElementById('revelation');
+const tClock     = document.getElementById('tClock');
+const nParticles = document.getElementById('nParticles');
+const orderIntEl = document.getElementById('orderInt');
+const nTouchEl   = document.getElementById('nTouch');
+
+/* opening line choreography */
+setTimeout(()=>openingEl.classList.add('on'), 400);
+setTimeout(()=>openingEl.classList.add('off'), 4400);
+
+/* ---------- audio ---------- */
+let audio = { on:false, ctx:null, drone:null, gain:null, filter:null, filterFreq:null };
+const soundBtn = document.getElementById('sound');
+const soundLabel = document.getElementById('soundLabel');
+soundBtn.addEventListener('click', toggleSound);
+
+function toggleSound(){
+  if(!audio.ctx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC){ return; }
+    const ac = new AC();
+    const drone = ac.createOscillator();  drone.type='sine'; drone.frequency.value=55;
+    const drone2= ac.createOscillator();  drone2.type='sine'; drone2.frequency.value=82.4;
+    const lfo   = ac.createOscillator();  lfo.type='sine'; lfo.frequency.value=0.06;
+    const lfoG  = ac.createGain(); lfoG.gain.value=12;
+    const filter= ac.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=500; filter.Q.value=4;
+    const gain  = ac.createGain(); gain.gain.value = 0;
+
+    lfo.connect(lfoG).connect(filter.frequency);
+    drone.connect(filter); drone2.connect(filter);
+    filter.connect(gain).connect(ac.destination);
+    drone.start(); drone2.start(); lfo.start();
+
+    audio = { on:false, ctx:ac, drone, gain, filter };
+  }
+  audio.on = !audio.on;
+  const g = audio.ctx.currentTime;
+  audio.gain.gain.cancelScheduledValues(g);
+  audio.gain.gain.linearRampToValueAtTime(audio.on?0.11:0.0, g+0.8);
+  soundBtn.classList.toggle('on', audio.on);
+  soundLabel.textContent = audio.on ? 'SOUND ON' : 'SOUND OFF';
+  if(audio.on && audio.ctx.state==='suspended') audio.ctx.resume();
+}
+
+/* high shimmer when user interacts */
+function shimmer(){
+  if(!audio.on || !audio.ctx) return;
+  const ac = audio.ctx;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type='triangle';
+  const baseF = 880 + Math.random()*1200;
+  o.frequency.value = baseF;
+  o.frequency.exponentialRampToValueAtTime(baseF*0.5, ac.currentTime+0.6);
+  g.gain.value = 0;
+  g.gain.linearRampToValueAtTime(0.04, ac.currentTime+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+0.55);
+  o.connect(g).connect(ac.destination);
+  o.start();
+  o.stop(ac.currentTime+0.6);
+}
+
+/* ---------- main loop ---------- */
+let lastT = performance.now();
+initParticles();
+resize();
+
+function loop(now){
+  const dt = Math.min(48, now - lastT); // ms
+  lastT = now;
+
+  // decay "will power": grows while holding, decays otherwise
+  if(will.holding) will.power = Math.min(1, will.power + dt*0.0018);
+  else             will.power = Math.max(0, will.power - dt*0.0016);
+
+  // is the pointer fresh?
+  const sinceMove = now - will.lastMove;
+  const willAlive = will.active && sinceMove < 160;
+
+  // update particles
+  const drag   = 0.92;          // velocity damping
+  const brown  = 0.06 * (dt/16);// brownian jiggle magnitude
+  // drift strength: how strongly particles flee from their ordered target when unattended
+  const driftStrength = 0.0009 * (dt/16);
+  // pull strength: how strongly 'will' returns them
+  const baseRadius = 170 + will.power*160;
+  const pullRadius = baseRadius * (willAlive ? 1 : 0.55);
+  const pullRadius2 = pullRadius*pullRadius;
+
+  let orderedCount = 0;
+
+  for(let i=0;i<P.length;i++){
+    const p = P[i];
+
+    // ambient brownian motion
+    p.vx += (Math.random()-0.5)*brown;
+    p.vy += (Math.random()-0.5)*brown;
+
+    // entropic drift: slow push AWAY from the ordered target
+    // (the system forgets its order)
+    const dx = p.x - p.tx, dy = p.y - p.ty;
+    const d  = Math.hypot(dx,dy) + 0.0001;
+    // push proportional to how close we still are — once far, drift matters less
+    const awayForce = Math.max(0, 1 - d/260) * driftStrength * 16;
+    p.vx += (dx/d) * awayForce;
+    p.vy += (dy/d) * awayForce;
+    // plus a very gentle rotational component to give the cosmos a slow churn
+    const rotMag = 0.00012 * (dt/16);
+    p.vx += (-dy/d) * rotMag * 40;
+    p.vy += ( dx/d) * rotMag * 40;
+
+    // will: if close to pointer, restore order + warm up
+    if(willAlive){
+      const wx = p.x - will.x, wy = p.y - will.y;
+      const wd2 = wx*wx + wy*wy;
+      if(wd2 < pullRadius2){
+        const wd = Math.sqrt(wd2)+0.0001;
+        // force TOWARD lattice target, stronger nearer the pointer
+        const falloff = 1 - wd/pullRadius;
+        const pullK = (0.028 + will.power*0.04) * (dt/16) * falloff;
+        p.vx += (p.tx - p.x) * pullK;
+        p.vy += (p.ty - p.y) * pullK;
+        // temperature rises (warmth of will)
+        p.t = Math.min(1, p.t + falloff * (0.04 + will.power*0.06));
+        // also bleed velocity (crisp convergence)
+        p.vx *= 0.86;
+        p.vy *= 0.86;
+      }
+    }
+
+    // cool down
+    p.t *= 0.985;
+
+    // integrate
+    p.vx *= drag;
+    p.vy *= drag;
+    p.x  += p.vx;
+    p.y  += p.vy;
+
+    // soft edges: wrap with a gentle pull back (avoid particles escaping)
+    if(p.x < -20) p.x = W+20;
+    if(p.x > W+20) p.x = -20;
+    if(p.y < -20) p.y = H+20;
+    if(p.y > H+20) p.y = -20;
+
+    // count "ordered" — within some distance of target
+    if(d < 18) orderedCount++;
+  }
+
+  // === draw ===
+  // Fading trails: translucent fill instead of clearRect
+  ctx.fillStyle = 'rgba(4,6,15,0.22)';
+  ctx.fillRect(0,0,W,H);
+
+  // faint central sun (the attractor)
+  const cx=W/2, cy=H/2;
+  const sunR = 90 + Math.sin(now*0.0006)*6;
+  const g = ctx.createRadialGradient(cx,cy,0, cx,cy, sunR);
+  g.addColorStop(0,'rgba(122,234,220,0.06)');
+  g.addColorStop(1,'rgba(122,234,220,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,sunR,0,Math.PI*2); ctx.fill();
+
+  // draw particles — cool (entropy) at rest, warm (will) when stimulated
+  for(let i=0;i<P.length;i++){
+    const p = P[i];
+    // color blend
+    // cool: #1a2a4a -> warm: #E8D5A3 -> hot core: #F0EDE8
+    const t = p.t;
+    let r,g,b;
+    if(t<0.5){
+      const k = t/0.5;
+      r = 26  + (232-26)*k;
+      g = 42  + (213-42)*k;
+      b = 74  + (163-74)*k;
+    } else {
+      const k = (t-0.5)/0.5;
+      r = 232 + (240-232)*k;
+      g = 213 + (237-213)*k;
+      b = 163 + (232-163)*k;
+    }
+    const alpha = 0.35 + t*0.6;
+    const size = p.size * (1 + t*1.4);
+
+    ctx.fillStyle = `rgba(${r|0},${g|0},${b|0},${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, size, 0, Math.PI*2);
+    ctx.fill();
+
+    // glow for warm particles
+    if(t>0.25){
+      ctx.fillStyle = `rgba(232,213,163,${(t*0.18).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size*3.2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // pointer aura
+  if(willAlive){
+    const aura = ctx.createRadialGradient(will.x,will.y,0, will.x,will.y, pullRadius);
+    aura.addColorStop(0, `rgba(232,213,163,${0.10 + will.power*0.12})`);
+    aura.addColorStop(0.6,`rgba(232,213,163,0.02)`);
+    aura.addColorStop(1, `rgba(232,213,163,0)`);
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(will.x,will.y,pullRadius,0,Math.PI*2); ctx.fill();
+
+    // thin ring
+    ctx.strokeStyle = `rgba(232,213,163,${0.15 + will.power*0.25})`;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.arc(will.x,will.y,pullRadius*0.65,0,Math.PI*2); ctx.stroke();
+  }
+
+  // drag trail — thin line through recent positions
+  if(will.trail.length > 2){
+    const cutoff = now - 400;
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(232,213,163,0.35)';
+    ctx.beginPath();
+    let first = true;
+    for(const t of will.trail){
+      if(t.t < cutoff) continue;
+      if(first){ ctx.moveTo(t.x, t.y); first=false; }
+      else      ctx.lineTo(t.x, t.y);
+    }
+    ctx.stroke();
+    // trim
+    while(will.trail.length && will.trail[0].t < cutoff) will.trail.shift();
+  }
+
+  // ---- update order meter ----
+  const targetOrder = orderedCount / P.length; // 0..1
+  order += (targetOrder - order) * 0.08;       // smooth
+  const pct = Math.max(0, Math.min(1, order));
+
+  meterFill.style.height = (pct*100).toFixed(1) + '%';
+  const pctI = Math.round(pct*100);
+  meterValue.textContent = pctI + '%';
+  meterEl.classList.toggle('critical', pct > 0.55);
+
+  // accumulate order integral only while meaningful
+  if(pct > 0.12) orderInt += pct * (dt/1000);
+
+  // drift warning
+  driftWarn.classList.toggle('on', !willAlive && pct > 0.18 && pct < 0.55 && !revealed);
+
+  // fade hint after first interaction
+  if(will.touches > 0) hintEl.classList.add('faded');
+
+  // audio: tie low-pass filter to disorder; the more ordered, the brighter
+  if(audio.on && audio.filter){
+    const f = 260 + pct*1400;
+    audio.filter.frequency.setTargetAtTime(f, audio.ctx.currentTime, 0.3);
+  }
+
+  // revelation trigger:
+  // reached sustained high order OR accumulated enough "order-seconds"
+  if(!revealed && (pct > 0.72 || orderInt > 14)){
+    reveal();
+  }
+
+  // telemetry
+  const tsec = (now - START)/1000;
+  const m = Math.floor(tsec/60), s = Math.floor(tsec%60);
+  tClock.textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  nParticles.textContent = P.length;
+  orderIntEl.textContent = orderInt.toFixed(2);
+  nTouchEl.textContent   = will.touches;
+
+  requestAnimationFrame(loop);
+}
+
+function reveal(){
+  revealed = true;
+  revelationEl.classList.add('on');
+  revelationEl.setAttribute('aria-hidden','false');
+  document.getElementById('driftWarn').classList.remove('on');
+
+  // one long shimmer
+  if(audio.on && audio.ctx){
+    const ac = audio.ctx;
+    [0, 0.25, 0.55].forEach((delay, i)=>{
+      setTimeout(()=>{
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type='sine';
+        o.frequency.value = [660, 990, 1320][i];
+        g.gain.value = 0;
+        g.gain.linearRampToValueAtTime(0.05, ac.currentTime+0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+2.4);
+        o.connect(g).connect(ac.destination);
+        o.start(); o.stop(ac.currentTime+2.5);
+      }, delay*1000);
+    });
+  }
+}
+
+document.getElementById('again').addEventListener('click', ()=>{
+  revealed = false;
+  order = 0; orderInt = 0;
+  will.touches = 0;
+  revelationEl.classList.remove('on');
+  revelationEl.setAttribute('aria-hidden','true');
+  // reset particles
+  for(const p of P){
+    p.x = Math.random()*W; p.y = Math.random()*H;
+    p.vx=0; p.vy=0; p.t=0;
+  }
+  layoutLatticeTargets();
+  openingEl.classList.remove('off');
+  openingEl.classList.remove('on');
+  setTimeout(()=>openingEl.classList.add('on'), 200);
+  setTimeout(()=>openingEl.classList.add('off'), 4200);
+  hintEl.classList.remove('faded');
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
